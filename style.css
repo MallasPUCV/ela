@@ -117,7 +117,7 @@ h1 {
     background-color: #000000 !important;
     border-left: 5px solid #333 !important;
     color: #777 !important;
-    cursor: not-allowed;
+    cursor: pointer;
     opacity: 0.85;
 }
 
