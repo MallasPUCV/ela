@@ -340,22 +340,20 @@ semDiv.appendChild(title);
                 }
 
                 // ===== CLIC PARA APROBAR / DESAPROBAR =====
-                if (unlocked || approved.includes(course.code)) {
-                    div.addEventListener("click", () => {
-                        if (approved.includes(course.code)) {
-                            removeWithDependents(course.code);
-                        } else {
-                            approved.push(course.code);
-                        }
+                div.addEventListener("click", () => {
+                    if (approved.includes(course.code)) {
+                        removeWithDependents(course.code);
+                    } else {
+                        approved.push(course.code);
+                    }
 
-                        localStorage.setItem(
-                            STORAGE_KEY,
-                            JSON.stringify(approved)
-                        );
+                    localStorage.setItem(
+                        STORAGE_KEY,
+                        JSON.stringify(approved)
+                    );
 
-                        render();
-                    });
-                }
+                    render();
+                });
 
                 semDiv.appendChild(div);
             });
