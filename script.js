@@ -18,6 +18,15 @@ document.addEventListener("DOMContentLoaded", () => {
         approved = [];
     }
 
+    // ===== ESTADO TEMPORAL DEL MODO EDICION =====
+    let editMode = false;
+    let editBaseApproved = null;
+    let editApproved = null;
+
+    function getActiveApproved() {
+        return editMode ? editApproved : approved;
+    }
+
     // ===== CARGAR PRACTICA DESDE LOCALSTORAGE =====
     let practicaAprobada = localStorage.getItem(PRACTICA_KEY) === "true";
 
@@ -76,6 +85,39 @@ document.addEventListener("DOMContentLoaded", () => {
     practicaContainer.appendChild(practicaSwitch);
     document.body.appendChild(practicaContainer);
 
+    // ===== BOTON MODO EDICION (DEBAJO DE PRACTICA) =====
+    const editButtonContainer = document.createElement("div");
+    editButtonContainer.id = "edit-mode-container";
+
+    const editButton = document.createElement("button");
+    editButton.id = "edit-mode-button";
+    editButton.type = "button";
+    editButton.className = "edit-mode-button";
+    editButton.textContent = "Activar modo edición";
+
+    editButtonContainer.appendChild(editButton);
+    document.body.appendChild(editButtonContainer);
+
+    editButton.addEventListener("click", () => {
+        if (editMode) {
+            // Descartar los cambios temporales y volver a los ramos guardados.
+            editMode = false;
+            editBaseApproved = null;
+            editApproved = null;
+            editButton.textContent = "Activar modo edición";
+            editButton.classList.remove("active");
+        } else {
+            // La edición comienza con una copia de los ramos aprobados actuales.
+            editMode = true;
+            editBaseApproved = new Set(approved);
+            editApproved = [...approved];
+            editButton.textContent = "Salir del modo edición";
+            editButton.classList.add("active");
+        }
+
+        render();
+    });
+
     practicaInput.addEventListener("change", () => {
         practicaAprobada = practicaInput.checked;
         localStorage.setItem(PRACTICA_KEY, practicaAprobada);
@@ -84,13 +126,15 @@ document.addEventListener("DOMContentLoaded", () => {
         practicaCircle.style.left = practicaAprobada ? "26px" : "3px";
 
         // ===== SI SE DESMARCA LA PRACTICA, QUITAR EIE620 =====
-        if (!practicaAprobada && approved.includes("EIE620")) {
-            removeWithDependents("EIE620");
+        if (!practicaAprobada) {
+            if (approved.includes("EIE620")) {
+                approved = removeWithDependentsFrom(approved, "EIE620");
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(approved));
+            }
 
-            localStorage.setItem(
-                STORAGE_KEY,
-                JSON.stringify(approved)
-            );
+            if (editMode && editApproved.includes("EIE620")) {
+                editApproved = removeWithDependentsFrom(editApproved, "EIE620");
+            }
         }
 
         render();
@@ -107,7 +151,7 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    // ===== LIMPIEZA AUTOMÁTICA (POR SI CAMBIAS DATA) =====
+    // ===== LIMPIEZA AUTOMATICA (POR SI CAMBIAS DATA) =====
     approved = approved.filter(code => allCourses.includes(code));
     localStorage.setItem(STORAGE_KEY, JSON.stringify(approved));
 
@@ -122,19 +166,19 @@ document.addEventListener("DOMContentLoaded", () => {
             return false;
         }
 
-        return course.prereq.every(req => approved.includes(req));
+        const activeApproved = getActiveApproved();
+        return course.prereq.every(req => activeApproved.includes(req));
     }
 
-    // ===== DESAPROBACIÓN EN CASCADA =====
-    function removeWithDependents(code) {
+    // ===== DESAPROBACION EN CASCADA =====
+    function removeWithDependentsFrom(courseList, code) {
         const toRemove = new Set();
         toRemove.add(code);
 
         let changed = true;
         while (changed) {
             changed = false;
-
-            approved.forEach(c => {
+            courseList.forEach(c => {
                 const prereq = courseMap[c]?.prereq || [];
                 if (prereq.some(p => toRemove.has(p)) && !toRemove.has(c)) {
                     toRemove.add(c);
@@ -143,14 +187,25 @@ document.addEventListener("DOMContentLoaded", () => {
             });
         }
 
-        approved = approved.filter(c => !toRemove.has(c));
+        return courseList.filter(c => !toRemove.has(c));
     }
-        // ===== CÁLCULO DE CRÉDITOS =====
+
+    function removeWithDependents(code) {
+        if (editMode) {
+            editApproved = removeWithDependentsFrom(editApproved, code);
+        } else {
+            approved = removeWithDependentsFrom(approved, code);
+        }
+    }
+
+    // ===== CALCULO DE CREDITOS =====
     function calculateApprovedCredits() {
         let total = 0;
+        const activeApproved = getActiveApproved();
+
         for (let sem in semesters) {
             semesters[sem].forEach(course => {
-                if (approved.includes(course.code)) {
+                if (activeApproved.includes(course.code)) {
                     total += Number(course.credits) || 0;
                 }
             });
@@ -172,8 +227,9 @@ document.addEventListener("DOMContentLoaded", () => {
     function updateProgress() {
         const approvedCredits = calculateApprovedCredits();
         const totalCredits = calculateTotalCredits();
+        const activeApproved = getActiveApproved();
 
-        const approvedCourses = approved.length;
+        const approvedCourses = activeApproved.length;
         const totalCourses = allCourses.length;
 
         const percent = totalCredits === 0
@@ -191,6 +247,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // ===== RENDER PRINCIPAL =====
     function render() {
         grid.innerHTML = "";
+        const activeApproved = getActiveApproved();
 
         for (let sem = 1; sem <= 11; sem++) {
             if (!semesters[sem]) continue;
@@ -199,49 +256,43 @@ document.addEventListener("DOMContentLoaded", () => {
             semDiv.className = "semester";
 
             const title = document.createElement("h2");
-title.textContent = `S${sem}`;
-title.classList.add("semester-title");
+            title.textContent = `S${sem}`;
+            title.classList.add("semester-title");
 
-title.addEventListener("click", () => {
+            title.addEventListener("click", () => {
+                // Verificar si todos los ramos desbloqueados del semestre
+                // ya están aprobados.
+                const courses = semesters[sem];
 
-    // Verificar si todos los ramos desbloqueados del semestre
-    // ya están aprobados
-    const courses = semesters[sem];
+                const availableCourses = courses.filter(course => {
+                    return isUnlocked(course) && !getActiveApproved().includes(course.code);
+                });
 
-    const availableCourses = courses.filter(course => {
-        return isUnlocked(course) && !approved.includes(course.code);
-    });
+                // Si hay ramos disponibles sin aprobar, aprobarlos todos.
+                if (availableCourses.length > 0) {
+                    availableCourses.forEach(course => {
+                        const currentApproved = getActiveApproved();
+                        if (!currentApproved.includes(course.code)) {
+                            currentApproved.push(course.code);
+                        }
+                    });
+                } else {
+                    // Si ya están todos aprobados, desmarcar los ramos del semestre.
+                    courses.forEach(course => {
+                        if (getActiveApproved().includes(course.code)) {
+                            removeWithDependents(course.code);
+                        }
+                    });
+                }
 
-    // Si hay ramos disponibles sin aprobar, aprobarlos todos
-    if (availableCourses.length > 0) {
+                if (!editMode) {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(approved));
+                }
 
-        availableCourses.forEach(course => {
-            if (!approved.includes(course.code)) {
-                approved.push(course.code);
-            }
-        });
+                render();
+            });
 
-    } else {
-
-        // Si ya están todos aprobados, desmarcar los ramos
-        // del semestre uno por uno
-        courses.forEach(course => {
-            if (approved.includes(course.code)) {
-                removeWithDependents(course.code);
-            }
-        });
-
-    }
-
-    localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify(approved)
-    );
-
-    render();
-});
-
-semDiv.appendChild(title);
+            semDiv.appendChild(title);
 
             semesters[sem].forEach(course => {
                 const div = document.createElement("div");
@@ -271,9 +322,15 @@ semDiv.appendChild(title);
                 `;
 
                 const unlocked = isUnlocked(course);
+                const isCourseApproved = getActiveApproved().includes(course.code);
 
-                if (approved.includes(course.code)) {
+                if (isCourseApproved) {
                     div.classList.add("approved");
+
+                    // Los ramos agregados durante la edición llevan línea azul.
+                    if (editMode && !editBaseApproved.has(course.code)) {
+                        div.classList.add("provisional");
+                    }
                 } else if (unlocked) {
                     div.classList.add("available");
                 } else {
@@ -282,7 +339,6 @@ semDiv.appendChild(title);
 
                 // ===== FLECHA DE PRERREQUISITOS =====
                 if (course.prereq && course.prereq.length > 0) {
-
                     const prereqButton = document.createElement("button");
                     prereqButton.className = "prereq-button";
                     prereqButton.textContent = "▼";
@@ -299,7 +355,6 @@ semDiv.appendChild(title);
                     prereqContainer.appendChild(prereqTitle);
 
                     course.prereq.forEach(req => {
-
                         const prereqCourse = courseMap[req];
 
                         const prereqItem = document.createElement("div");
@@ -311,7 +366,7 @@ semDiv.appendChild(title);
 
                         prereqItem.textContent = prereqName;
 
-                        if (approved.includes(req)) {
+                        if (getActiveApproved().includes(req)) {
                             prereqItem.classList.add("prereq-approved");
                         } else {
                             prereqItem.classList.add("prereq-not-approved");
@@ -323,8 +378,7 @@ semDiv.appendChild(title);
                     prereqButton.addEventListener("click", (event) => {
                         event.stopPropagation();
 
-                        const abierto =
-                            prereqContainer.style.display === "block";
+                        const abierto = prereqContainer.style.display === "block";
 
                         if (abierto) {
                             prereqContainer.style.display = "none";
@@ -341,16 +395,18 @@ semDiv.appendChild(title);
 
                 // ===== CLIC PARA APROBAR / DESAPROBAR =====
                 div.addEventListener("click", () => {
-                    if (approved.includes(course.code)) {
+                    const currentApproved = getActiveApproved();
+
+                    if (currentApproved.includes(course.code)) {
                         removeWithDependents(course.code);
                     } else {
-                        approved.push(course.code);
+                        currentApproved.push(course.code);
                     }
 
-                    localStorage.setItem(
-                        STORAGE_KEY,
-                        JSON.stringify(approved)
-                    );
+                    // Durante la edición no se modifica el progreso guardado.
+                    if (!editMode) {
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(approved));
+                    }
 
                     render();
                 });
