@@ -22,6 +22,7 @@ document.addEventListener("DOMContentLoaded", () => {
     let editMode = false;
     let editBaseApproved = null;
     let editApproved = null;
+    let unlockProvisionalCourses = false;
 
     function getActiveApproved() {
         return editMode ? editApproved : approved;
@@ -96,7 +97,36 @@ document.addEventListener("DOMContentLoaded", () => {
     editButton.textContent = "Activar modo edición";
 
     editButtonContainer.appendChild(editButton);
+
+    // ===== SWITCH PARA DESBLOQUEAR RAMOS DURANTE LA EDICION =====
+    const unlockCoursesContainer = document.createElement("div");
+    unlockCoursesContainer.id = "unlock-courses-container";
+    unlockCoursesContainer.style.display = "none";
+
+    const unlockCoursesLabel = document.createElement("span");
+    unlockCoursesLabel.textContent = "Desbloquear ramos";
+
+    const unlockCoursesSwitch = document.createElement("label");
+    unlockCoursesSwitch.className = "unlock-courses-switch";
+
+    const unlockCoursesInput = document.createElement("input");
+    unlockCoursesInput.type = "checkbox";
+    unlockCoursesInput.setAttribute("aria-label", "Desbloquear ramos");
+
+    const unlockCoursesSlider = document.createElement("span");
+    unlockCoursesSlider.className = "unlock-courses-slider";
+
+    unlockCoursesSwitch.appendChild(unlockCoursesInput);
+    unlockCoursesSwitch.appendChild(unlockCoursesSlider);
+    unlockCoursesContainer.appendChild(unlockCoursesLabel);
+    unlockCoursesContainer.appendChild(unlockCoursesSwitch);
+    editButtonContainer.appendChild(unlockCoursesContainer);
     document.body.appendChild(editButtonContainer);
+
+    unlockCoursesInput.addEventListener("change", () => {
+        unlockProvisionalCourses = unlockCoursesInput.checked;
+        render();
+    });
 
     editButton.addEventListener("click", () => {
         if (editMode) {
@@ -104,6 +134,9 @@ document.addEventListener("DOMContentLoaded", () => {
             editMode = false;
             editBaseApproved = null;
             editApproved = null;
+            unlockProvisionalCourses = false;
+            unlockCoursesInput.checked = false;
+            unlockCoursesContainer.style.display = "none";
             editButton.textContent = "Activar modo edición";
             editButton.classList.remove("active");
         } else {
@@ -111,6 +144,9 @@ document.addEventListener("DOMContentLoaded", () => {
             editMode = true;
             editBaseApproved = new Set(approved);
             editApproved = [...approved];
+            unlockProvisionalCourses = false;
+            unlockCoursesInput.checked = false;
+            unlockCoursesContainer.style.display = "flex";
             editButton.textContent = "Salir del modo edición";
             editButton.classList.add("active");
         }
@@ -156,6 +192,19 @@ document.addEventListener("DOMContentLoaded", () => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(approved));
 
     // ===== VALIDAR PRERREQUISITOS =====
+    function isPrerequisiteApproved(code) {
+        const activeApproved = getActiveApproved();
+
+        // Con el switch apagado, solo cuentan los ramos que ya estaban
+        // aprobados antes de entrar al modo edición.
+        if (editMode && !unlockProvisionalCourses) {
+            return editBaseApproved.has(code) && activeApproved.includes(code);
+        }
+
+        // Con el switch encendido, también cuentan los ramos provisionales.
+        return activeApproved.includes(code);
+    }
+
     function isUnlocked(course) {
         if (!course.prereq || course.prereq.length === 0) {
             return true;
@@ -166,8 +215,7 @@ document.addEventListener("DOMContentLoaded", () => {
             return false;
         }
 
-        const activeApproved = getActiveApproved();
-        return course.prereq.every(req => activeApproved.includes(req));
+        return course.prereq.every(req => isPrerequisiteApproved(req));
     }
 
     // ===== DESAPROBACION EN CASCADA =====
@@ -366,7 +414,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
                         prereqItem.textContent = prereqName;
 
-                        if (getActiveApproved().includes(req)) {
+                        if (isPrerequisiteApproved(req)) {
                             prereqItem.classList.add("prereq-approved");
                         } else {
                             prereqItem.classList.add("prereq-not-approved");
