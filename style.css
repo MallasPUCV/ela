@@ -421,3 +421,39 @@ h1 {
 .semester-title:active {
     transform: scale(0.98);
 }
+
+/* ===== BOTON MODO EDICION ===== */
+#edit-mode-container {
+    position: absolute;
+    top: 58px;
+    right: 20px;
+    z-index: 9999;
+}
+
+.edit-mode-button {
+    background: linear-gradient(135deg, #2196f3, #1565c0);
+    color: #ffffff;
+    padding: 8px 14px;
+    border: none;
+    border-radius: 7px;
+    font-weight: bold;
+    font-size: 13px;
+    cursor: pointer;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
+    transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.edit-mode-button:hover {
+    transform: scale(1.04);
+    filter: brightness(1.15);
+}
+
+.edit-mode-button.active {
+    background: linear-gradient(135deg, #1565c0, #0d47a1);
+}
+
+/* ===== RAMOS MARCADOS PROVISIONALMENTE ===== */
+.course.provisional::after {
+    background-color: #2196f3;
+    box-shadow: 0 0 6px #2196f3;
+}
