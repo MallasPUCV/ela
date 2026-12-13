@@ -518,3 +518,41 @@ h1 {
 .unlock-courses-switch input:checked + .unlock-courses-slider::before {
     transform: translateX(20px);
 }
+
+
+/* ===== BOTON DESCARGAR ESTADO DE LA MALLA ===== */
+.download-status-button {
+    background: linear-gradient(135deg, #2ecc71, #1e8449);
+    color: #ffffff;
+    padding: 8px 14px;
+    border: none;
+    border-radius: 7px;
+    font-weight: bold;
+    font-size: 13px;
+    cursor: pointer;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
+    transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.download-status-button:hover {
+    transform: scale(1.04);
+    filter: brightness(1.15);
+}
+
+/* ===== CONTROLES EN MOVIL: EN FLUJO NORMAL PARA NO TAPAR EL TITULO ===== */
+@media (max-width: 600px) {
+    #practica-container,
+    #edit-mode-container {
+        position: static !important;
+        justify-content: flex-end;
+        margin: 0 10px 8px;
+    }
+
+    #practica-container {
+        margin-top: 24px;
+    }
+
+    #edit-mode-container {
+        margin-bottom: 30px;
+    }
+}

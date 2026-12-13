@@ -33,6 +33,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // ===== CREAR SWITCH PRACTICA (ARRIBA DERECHA) =====
     const practicaContainer = document.createElement("div");
+    practicaContainer.id = "practica-container";
     practicaContainer.style.position = "absolute";
     practicaContainer.style.top = "20px";
     practicaContainer.style.right = "20px";
@@ -84,7 +85,7 @@ document.addEventListener("DOMContentLoaded", () => {
     practicaSwitch.appendChild(practicaSlider);
     practicaContainer.appendChild(practicaLabel);
     practicaContainer.appendChild(practicaSwitch);
-    document.body.appendChild(practicaContainer);
+    document.body.prepend(practicaContainer);
 
     // ===== BOTON MODO EDICION (DEBAJO DE PRACTICA) =====
     const editButtonContainer = document.createElement("div");
@@ -121,7 +122,30 @@ document.addEventListener("DOMContentLoaded", () => {
     unlockCoursesContainer.appendChild(unlockCoursesLabel);
     unlockCoursesContainer.appendChild(unlockCoursesSwitch);
     editButtonContainer.appendChild(unlockCoursesContainer);
-    document.body.appendChild(editButtonContainer);
+
+    // ===== BOTON DESCARGAR ESTADO DE LA MALLA =====
+    // Queda debajo del modo edición y, al activarlo, debajo del switch.
+    const downloadButton = document.createElement("button");
+    downloadButton.id = "download-status-button";
+    downloadButton.type = "button";
+    downloadButton.className = "download-status-button";
+    downloadButton.textContent = "Descargar estado de la malla";
+    editButtonContainer.appendChild(downloadButton);
+
+    practicaContainer.after(editButtonContainer);
+
+    // ===== EN CELULAR, LOS CONTROLES VAN AL FINAL (DESPUES DEL SEMESTRE 11) =====
+    // En computador quedan arriba a la derecha como siempre.
+    const mobileQuery = window.matchMedia("(max-width: 600px)");
+    function placeControls() {
+        if (mobileQuery.matches) {
+            document.body.append(practicaContainer, editButtonContainer);
+        } else {
+            document.body.prepend(practicaContainer, editButtonContainer);
+        }
+    }
+    placeControls();
+    mobileQuery.addEventListener("change", placeControls);
 
     unlockCoursesInput.addEventListener("change", () => {
         unlockProvisionalCourses = unlockCoursesInput.checked;
@@ -291,6 +315,106 @@ document.addEventListener("DOMContentLoaded", () => {
             Ramos aprobados: ${approvedCourses} / ${totalCourses}
         `;
     }
+
+    // ===== GENERAR Y DESCARGAR ARCHIVO CON EL ESTADO DE LA MALLA =====
+    function formatCourse(course) {
+        return `${course.code} - ${course.name} (${course.credits} créditos)`;
+    }
+
+    function buildStatusReport() {
+        const activeApproved = getActiveApproved();
+        const aprobados = [];
+        const pendientes = [];
+        const desbloqueados = [];
+        const bloqueados = [];
+
+        for (let sem = 1; sem <= 11; sem++) {
+            if (!semesters[sem]) continue;
+            semesters[sem].forEach(course => {
+                const entry = { sem, course };
+                if (activeApproved.includes(course.code)) {
+                    aprobados.push(entry);
+                    return;
+                }
+                pendientes.push(entry);
+                if (isUnlocked(course)) {
+                    desbloqueados.push(entry);
+                } else {
+                    bloqueados.push(entry);
+                }
+            });
+        }
+
+        const now = new Date();
+        const fecha = now.toLocaleString("es-CL");
+        const lines = [];
+        const section = (title, list, extra) => {
+            lines.push("");
+            lines.push(`== ${title} (${list.length}) ==`);
+            if (list.length === 0) {
+                lines.push("  (ninguno)");
+                return;
+            }
+            let lastSem = null;
+            list.forEach(({ sem, course }) => {
+                if (sem !== lastSem) {
+                    lines.push(`  Semestre ${sem}:`);
+                    lastSem = sem;
+                }
+                lines.push(`    - ${formatCourse(course)}${extra ? extra(course) : ""}`);
+            });
+        };
+
+        lines.push("ESTADO DE LA MALLA - INGENIERÍA CIVIL ELECTRÓNICA (ela)");
+        lines.push(`Generado: ${fecha}`);
+        if (editMode) {
+            lines.push("OJO: generado en MODO EDICIÓN (incluye ramos marcados provisionalmente).");
+        }
+        lines.push(`Práctica aprobada: ${practicaAprobada ? "Sí" : "No"}`);
+        lines.push(`Créditos aprobados: ${calculateApprovedCredits()} / ${calculateTotalCredits()}`);
+        lines.push(`Ramos aprobados: ${aprobados.length} / ${allCourses.length}`);
+
+        lines.push("");
+        lines.push("== RESUMEN PARA ARMAR HORARIO (skill crear-horario) ==");
+        lines.push("Carrera: ela");
+        lines.push(`Aprobados (códigos): ${aprobados.map(e => e.course.code).join(",") || "(ninguno)"}`);
+        lines.push(`Desbloqueados sin aprobar (códigos): ${desbloqueados.map(e => e.course.code).join(",") || "(ninguno)"}`);
+
+        section("RAMOS APROBADOS", aprobados);
+        section("RAMOS QUE FALTAN POR APROBAR", pendientes);
+        section("RAMOS DESBLOQUEADOS (se pueden tomar)", desbloqueados);
+        section("RAMOS QUE FALTAN POR DESBLOQUEAR", bloqueados, course => {
+            const faltan = (course.prereq || []).filter(req => !isPrerequisiteApproved(req));
+            const extras = [];
+            if (faltan.length > 0) {
+                const textos = faltan.map(req =>
+                    activeApproved.includes(req)
+                        ? `${req} (marcado provisional; activa "Desbloquear ramos" para contarlo)`
+                        : req
+                );
+                extras.push(`falta: ${textos.join(", ")}`);
+            }
+            if (course.code === "EIE620" && !practicaAprobada) extras.push("falta: práctica aprobada");
+            return extras.length > 0 ? `  [${extras.join("; ")}]` : "";
+        });
+
+        return lines.join("\n") + "\n";
+    }
+
+    downloadButton.addEventListener("click", () => {
+        const content = buildStatusReport();
+        const blob = new Blob(["\uFEFF" + content], { type: "text/plain;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const today = new Date().toISOString().slice(0, 10);
+
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `estado_malla_ELA_${today}.txt`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+    });
 
     // ===== RENDER PRINCIPAL =====
     function render() {
