@@ -549,6 +549,10 @@ h1 {
     }
 
     #practica-container {
-        margin-top: 10px;
+        margin-top: 24px;
+    }
+
+    #edit-mode-container {
+        margin-bottom: 30px;
     }
 }

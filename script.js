@@ -134,6 +134,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
     practicaContainer.after(editButtonContainer);
 
+    // ===== EN CELULAR, LOS CONTROLES VAN AL FINAL (DESPUES DEL SEMESTRE 11) =====
+    // En computador quedan arriba a la derecha como siempre.
+    const mobileQuery = window.matchMedia("(max-width: 600px)");
+    function placeControls() {
+        if (mobileQuery.matches) {
+            document.body.append(practicaContainer, editButtonContainer);
+        } else {
+            document.body.prepend(practicaContainer, editButtonContainer);
+        }
+    }
+    placeControls();
+    mobileQuery.addEventListener("change", placeControls);
+
     unlockCoursesInput.addEventListener("change", () => {
         unlockProvisionalCourses = unlockCoursesInput.checked;
         render();
