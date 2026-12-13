@@ -33,6 +33,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // ===== CREAR SWITCH PRACTICA (ARRIBA DERECHA) =====
     const practicaContainer = document.createElement("div");
+    practicaContainer.id = "practica-container";
     practicaContainer.style.position = "absolute";
     practicaContainer.style.top = "20px";
     practicaContainer.style.right = "20px";
@@ -84,7 +85,7 @@ document.addEventListener("DOMContentLoaded", () => {
     practicaSwitch.appendChild(practicaSlider);
     practicaContainer.appendChild(practicaLabel);
     practicaContainer.appendChild(practicaSwitch);
-    document.body.appendChild(practicaContainer);
+    document.body.prepend(practicaContainer);
 
     // ===== BOTON MODO EDICION (DEBAJO DE PRACTICA) =====
     const editButtonContainer = document.createElement("div");
@@ -131,7 +132,7 @@ document.addEventListener("DOMContentLoaded", () => {
     downloadButton.textContent = "Descargar estado de la malla";
     editButtonContainer.appendChild(downloadButton);
 
-    document.body.appendChild(editButtonContainer);
+    practicaContainer.after(editButtonContainer);
 
     unlockCoursesInput.addEventListener("change", () => {
         unlockProvisionalCourses = unlockCoursesInput.checked;
@@ -372,7 +373,14 @@ document.addEventListener("DOMContentLoaded", () => {
         section("RAMOS QUE FALTAN POR DESBLOQUEAR", bloqueados, course => {
             const faltan = (course.prereq || []).filter(req => !isPrerequisiteApproved(req));
             const extras = [];
-            if (faltan.length > 0) extras.push(`falta: ${faltan.join(", ")}`);
+            if (faltan.length > 0) {
+                const textos = faltan.map(req =>
+                    activeApproved.includes(req)
+                        ? `${req} (marcado provisional; activa "Desbloquear ramos" para contarlo)`
+                        : req
+                );
+                extras.push(`falta: ${textos.join(", ")}`);
+            }
             if (course.code === "EIE620" && !practicaAprobada) extras.push("falta: práctica aprobada");
             return extras.length > 0 ? `  [${extras.join("; ")}]` : "";
         });

@@ -538,3 +538,17 @@ h1 {
     transform: scale(1.04);
     filter: brightness(1.15);
 }
+
+/* ===== CONTROLES EN MOVIL: EN FLUJO NORMAL PARA NO TAPAR EL TITULO ===== */
+@media (max-width: 600px) {
+    #practica-container,
+    #edit-mode-container {
+        position: static !important;
+        justify-content: flex-end;
+        margin: 0 10px 8px;
+    }
+
+    #practica-container {
+        margin-top: 10px;
+    }
+}
