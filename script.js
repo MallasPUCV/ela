@@ -132,6 +132,14 @@ document.addEventListener("DOMContentLoaded", () => {
     downloadButton.textContent = "Descargar estado de la malla";
     editButtonContainer.appendChild(downloadButton);
 
+    // ===== BOTON CREA TU HORARIO =====
+    const scheduleButton = document.createElement("a");
+    scheduleButton.id = "create-schedule-button";
+    scheduleButton.className = "create-schedule-button";
+    scheduleButton.textContent = "Crea tu horario";
+    scheduleButton.href = "https://mallaspucv.github.io/horarioeie/?carrera=ela";
+    editButtonContainer.appendChild(scheduleButton);
+
     practicaContainer.after(editButtonContainer);
 
     // ===== EN CELULAR, LOS CONTROLES VAN AL FINAL (DESPUES DEL SEMESTRE 11) =====
