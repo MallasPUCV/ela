@@ -556,3 +556,23 @@ h1 {
         margin-bottom: 30px;
     }
 }
+/* ===== BOTON CREA TU HORARIO ===== */
+.create-schedule-button {
+    background: linear-gradient(135deg, #9b59b6, #6c3483);
+    color: #ffffff;
+    padding: 8px 14px;
+    border: none;
+    border-radius: 7px;
+    font-weight: bold;
+    font-size: 13px;
+    cursor: pointer;
+    text-decoration: none;
+    text-align: center;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
+    transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.create-schedule-button:hover {
+    transform: scale(1.04);
+    filter: brightness(1.15);
+}
